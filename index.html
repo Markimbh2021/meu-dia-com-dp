@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2d6a6a">
+<meta name="description" content="Registro diário e acompanhamento da diálise peritoneal.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Meu Dia com DP">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Meu Dia com DP</title>
+<style>
+:root{
+  --font:16px;
+  --bg:#f5f7f6;
+  --card:#fff;
+  --text:#24302f;
+  --muted:#6b7775;
+  --primary:#2d6a6a;
+  --primary2:#3f8580;
+  --line:#dce4e1;
+  --soft:#e9f3f1;
+  --danger:#b94a48;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:var(--font);line-height:1.4}
+header{background:var(--primary);color:white;padding:20px 16px 18px}
+header h1{margin:0;font-size:1.45em}
+header p{margin:4px 0 0;opacity:.9}
+main{max-width:720px;margin:auto;padding:14px 14px 40px}
+nav{display:flex;gap:7px;overflow:auto;margin:0 0 14px}
+nav button{white-space:nowrap}
+button{border:0;border-radius:12px;padding:11px 14px;font:inherit;cursor:pointer}
+.tab{background:white;color:var(--primary);border:1px solid var(--line)}
+.tab.active{background:var(--primary);color:white}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+h2{font-size:1.15em;margin:0 0 12px}
+h3{font-size:1em;margin:16px 0 8px}
+label{display:block;font-weight:650;margin:11px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #cbd7d3;border-radius:11px;background:white;font:inherit;color:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-title{display:flex;align-items:center;justify-content:space-between}
+.info{width:27px;height:27px;padding:0;border-radius:50%;background:var(--soft);color:var(--primary);font-weight:700}
+.primary{width:100%;background:var(--primary);color:white;font-weight:700;margin-top:14px}
+.secondary{background:var(--soft);color:var(--primary)}
+.danger{background:#fbeceb;color:var(--danger)}
+.muted{color:var(--muted);font-size:.9em}
+.list-item{padding:12px 0;border-bottom:1px solid var(--line)}
+.list-item:last-child{border-bottom:0}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:var(--soft);color:var(--primary);font-size:.82em}
+.stock-line{display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center;margin:8px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--soft);padding:12px;border-radius:13px}
+.stat strong{display:block;font-size:1.15em;margin-top:3px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.modal-box{background:white;border-radius:18px;padding:20px;max-width:480px;width:100%}
+@media(max-width:480px){.row,.summary-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Meu Dia com DP</h1>
+  <p>Registre. Organize. Leve para a consulta.</p>
+</header>
+
+<main>
+<nav>
+  <button class="tab active" data-tab="today">Hoje</button>
+  <button class="tab" data-tab="history">Histórico</button>
+  <button class="tab" data-tab="summary">Resumo</button>
+  <button class="tab" data-tab="stock">Estoque</button>
+  <button class="tab" data-tab="settings">Ajustes</button>
+</nav>
+
+<section id="today" class="view">
+  <div class="card">
+    <h2>Registro de hoje</h2>
+    <label>Data</label>
+    <input id="date" type="date">
+    <div class="field-title"><label>Drenagem inicial</label><button class="info" onclick="info('Drenagem inicial','Mede o volume da solução que permaneceu na cavidade antes do início do tratamento.')">i</button></div>
+    <input id="initialDrain" type="number" min="0" step="1" placeholder="mL">
+    <div class="field-title"><label>UF total</label><button class="info" onclick="info('UF total','Total de mL retirados durante o tratamento.')">i</button></div>
+    <input id="uf" type="number" min="0" step="1" placeholder="mL">
+    <div class="field-title"><label>Permanência média</label><button class="info" onclick="info('Permanência média','Tempo médio que a solução permaneceu na cavidade, considerando os ciclos de infusão, permanência e drenagem.')">i</button></div>
+    <div class="row"><input id="stayH" type="number" min="0" placeholder="horas"><input id="stayM" type="number" min="0" max="59" placeholder="minutos"></div>
+    <div class="field-title"><label>Pressão arterial</label><button class="info" onclick="info('Pressão arterial','Pressão arterial registrada no acompanhamento diário.')">i</button></div>
+    <div class="row"><input id="sys" type="number" min="0" placeholder="sistólica"><input id="dia" type="number" min="0" placeholder="diastólica"></div>
+    <div class="field-title"><label>Peso</label><button class="info" onclick="info('Peso','Peso corporal registrado no dia.')">i</button></div>
+    <input id="weight" type="number" min="0" step="0.1" placeholder="kg">
+    <div class="field-title"><label>Volume drenado — troca diurna</label><button class="info" onclick="info('Volume drenado — troca diurna','Volume drenado durante a troca realizada durante o dia.')">i</button></div>
+    <input id="dayDrain" type="number" min="0" step="1" placeholder="mL">
+
+    <h3>Bolsas utilizadas</h3>
+    <p class="muted">Informe a quantidade usada por concentração. Esses registros também alimentam o estoque.</p>
+    <div id="bags"></div>
+
+    <button class="primary" onclick="saveRecord()">Salvar registro</button>
+    <div id="saveMsg" class="muted" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<section id="history" class="view" style="display:none">
+  <div class="card"><h2>Histórico</h2><div id="historyList"></div></div>
+</section>
+
+<section id="summary" class="view" style="display:none">
+  <div class="card">
+    <h2>Resumo do período</h2>
+    <div class="row"><div><label>Início</label><input id="sumStart" type="date"></div><div><label>Fim</label><input id="sumEnd" type="date"></div></div>
+    <button class="primary" onclick="renderSummary()">Calcular médias</button>
+    <div id="summaryResult" style="margin-top:14px"></div>
+    <button class="secondary" style="width:100%;margin-top:10px" onclick="printReport()">🖨️ Imprimir / salvar PDF</button>
+  </div>
+</section>
+
+<section id="stock" class="view" style="display:none">
+  <div class="card">
+    <h2>📦 Meu estoque</h2>
+    <p class="muted">O estoque é atualizado pelos registros de bolsas utilizadas. Você pode corrigir a quantidade real a qualquer momento.</p>
+    <div id="stockList"></div>
+    <h3>Conferência real</h3>
+    <div id="stockEdit"></div>
+    <button class="primary" onclick="saveStock()">Salvar conferência</button>
+  </div>
+</section>
+
+<section id="settings" class="view" style="display:none">
+  <div class="card">
+    <h2>⚙️ Ajustes</h2>
+    <label>Tamanho da interface</label>
+    <select id="fontSize" onchange="setFont(this.value)">
+      <option value="16">Normal</option><option value="19">Grande</option><option value="22">Extra grande</option>
+    </select>
+    <h3>Próxima consulta</h3>
+    <label>Data</label><input id="apptDate" type="date">
+    <label>Horário</label><input id="apptTime" type="time">
+    <button class="primary" onclick="saveAppointment()">Salvar consulta</button>
+    <div id="apptMsg" class="muted" style="margin-top:8px"></div>
+  </div>
+</section>
+</main>
+
+<div id="modal" class="modal" onclick="this.classList.remove('open')">
+  <div class="modal-box" onclick="event.stopPropagation()"><h2 id="modalTitle"></h2><p id="modalText"></p><button class="primary" onclick="document.getElementById('modal').classList.remove('open')">Entendi</button></div>
+</div>
+
+<script>
+const concentrations=["1,5%","2,5%","4,25%"];
+const key="dp_v1_data";
+const data=JSON.parse(localStorage.getItem(key)||'{}');
+data.records=data.records||[];
+data.stock=data.stock||Object.fromEntries(concentrations.map(x=>[x,0]));
+data.appointment=data.appointment||{};
+function persist(){localStorage.setItem(key,JSON.stringify(data))}
+function today(){return new Date().toISOString().slice(0,10)}
+document.getElementById("date").value=today();
+document.getElementById("sumEnd").value=today();
+let d=new Date(); d.setDate(1); document.getElementById("sumStart").value=d.toISOString().slice(0,10);
+document.getElementById("bags").innerHTML=concentrations.map(c=>`<label>Bolsa ${c}</label><input id="bag_${c}" type="number" min="0" step="1" value="0" placeholder="quantidade">`).join("");
+document.getElementById("stockEdit").innerHTML=concentrations.map(c=>`<div class="stock-line"><span>Bolsa ${c}</span><input id="real_${c}" type="number" min="0" step="1"></div>`).join("");
+function showTab(id){
+ document.querySelectorAll(".view").forEach(x=>x.style.display=x.id===id?"block":"none");
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));
+ if(id==="history")renderHistory(); if(id==="summary")renderSummary(); if(id==="stock")renderStock();
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function info(t,txt){document.getElementById("modalTitle").textContent=t;document.getElementById("modalText").textContent=txt;document.getElementById("modal").classList.add("open")}
+function saveRecord(){
+ const rec={date:date.value,initialDrain:+initialDrain.value||0,uf:+uf.value||0,stayMin:(+stayH.value||0)*60+(+stayM.value||0),sys:+sys.value||0,dia:+dia.value||0,weight:+weight.value||0,dayDrain:+dayDrain.value||0,bags:{}};
+ concentrations.forEach(c=>rec.bags[c]=+document.getElementById("bag_"+c).value||0);
+ const idx=data.records.findIndex(r=>r.date===rec.date);
+ if(idx>=0)data.records[idx]=rec; else data.records.push(rec);
+ persist(); updateStockFromRecords(); renderStock();
+ saveMsg.textContent="Registro salvo com sucesso.";
+}
+function updateStockFromRecords(){
+ // Stock is maintained as the last manually confirmed stock minus usage since that confirmation.
+ // For V1, a manual correction establishes the new real baseline.
+ if(!data.stockBaseline){data.stockBaseline={date:"0000-00-00",stock:Object.fromEntries(concentrations.map(c=>[c,0]))}}
+ const base=data.stockBaseline;
+ concentrations.forEach(c=>{
+   let used=0;
+   data.records.filter(r=>r.date>base.date).forEach(r=>used+=r.bags?.[c]||0);
+   data.stock[c]=Math.max(0,(base.stock[c]||0)-used);
+ });
+ persist();
+}
+function renderHistory(){
+ const el=document.getElementById("historyList");
+ const rs=[...data.records].sort((a,b)=>b.date.localeCompare(a.date));
+ if(!rs.length){el.innerHTML='<div class="empty">Nenhum registro ainda.</div>';return}
+ el.innerHTML=rs.map(r=>`<div class="list-item"><strong>${new Date(r.date+"T12:00").toLocaleDateString("pt-BR")}</strong><br><span class="muted">UF ${r.uf||"-"} mL • Peso ${r.weight||"-"} kg • PA ${r.sys||"-"}/${r.dia||"-"} • Permanência ${formatStay(r.stayMin)}</span><div class="actions"><button class="secondary" onclick="loadRecord('${r.date}')">Editar</button><button class="danger" onclick="deleteRecord('${r.date}')">Excluir</button></div></div>`).join("");
+}
+function loadRecord(dt){
+ const r=data.records.find(x=>x.date===dt); if(!r)return;
+ showTab("today"); ["date","initialDrain","uf","weight","dayDrain","sys","dia"].forEach(id=>document.getElementById(id).value=r[id]||"");
+ stayH.value=Math.floor((r.stayMin||0)/60);stayM.value=(r.stayMin||0)%60;
+ concentrations.forEach(c=>document.getElementById("bag_"+c).value=r.bags?.[c]||0);
+ saveMsg.textContent="Editando o registro de "+new Date(dt+"T12:00").toLocaleDateString("pt-BR");
+}
+function deleteRecord(dt){if(confirm("Excluir este registro?")){data.records=data.records.filter(r=>r.date!==dt);persist();updateStockFromRecords();renderHistory();}}
+function formatStay(m){if(!m)return "-";return Math.floor(m/60)+"h "+(m%60)+"min"}
+function avg(arr){const a=arr.filter(x=>typeof x==="number"&&!isNaN(x));return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}
+function renderSummary(){
+ const s=sumStart.value,e=sumEnd.value;
+ const rs=data.records.filter(r=>r.date>=s&&r.date<=e);
+ const a=(field)=>avg(rs.map(r=>r[field]).filter(x=>x>0));
+ const u=a("uf"), di=a("initialDrain"), w=a("weight"), dd=a("dayDrain"), stay=a("stayMin"), sy=a("sys"), dy=a("dia");
+ const f=(x,d=1)=>x==null?"—":x.toFixed(d);
+ summaryResult.innerHTML=rs.length?`<p><span class="badge">${rs.length} dias registrados</span></p><div class="summary-grid">
+ <div class="stat">UF média<strong>${f(u)} mL</strong></div>
+ <div class="stat">Drenagem inicial média<strong>${f(di)} mL</strong></div>
+ <div class="stat">Permanência média<strong>${stay==null?"—":formatStay(Math.round(stay))}</strong></div>
+ <div class="stat">PA média<strong>${sy==null?"—":Math.round(sy)} / ${dy==null?"—":Math.round(dy)}</strong></div>
+ <div class="stat">Peso médio<strong>${f(w,1)} kg</strong></div>
+ <div class="stat">Troca diurna média<strong>${f(dd)} mL</strong></div>
+ </div>`:'<div class="empty">Nenhum registro encontrado no período.</div>';
+}
+function renderStock(){
+ const el=document.getElementById("stockList");
+ el.innerHTML=concentrations.map(c=>`<div class="stock-line"><span><strong>Bolsa ${c}</strong><br><span class="muted">estoque estimado</span></span><strong>${data.stock[c]||0}</strong></div>`).join("");
+ concentrations.forEach(c=>document.getElementById("real_"+c).value=data.stock[c]||0);
+}
+function saveStock(){
+ const newStock={}; concentrations.forEach(c=>newStock[c]=Math.max(0,+document.getElementById("real_"+c).value||0));
+ data.stockBaseline={date:today(),stock:newStock};data.stock=newStock;persist();updateStockFromRecords();renderStock();
+ alert("Estoque conferido e salvo.");
+}
+function saveAppointment(){data.appointment={date:apptDate.value,time:apptTime.value};persist();apptMsg.textContent="Consulta salva."; if("Notification"in window&&Notification.permission==="default")Notification.requestPermission()}
+function setFont(v){document.documentElement.style.setProperty("--font",v+"px");localStorage.setItem("dp_font",v)}
+function printReport(){window.print()}
+const savedFont=localStorage.getItem("dp_font"); if(savedFont){fontSize.value=savedFont;setFont(savedFont)}
+if(data.appointment.date){apptDate.value=data.appointment.date;apptTime.value=data.appointment.time||""}
+renderStock();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
