@@ -76,6 +76,7 @@ input,select{width:100%;padding:12px;border:1px solid #cbd7d3;border-radius:11px
   <button class="tab" data-tab="history">Histórico</button>
   <button class="tab" data-tab="summary">Resumo</button>
   <button class="tab" data-tab="stock">Estoque</button>
+  <button class="tab" data-tab="schedule">Consultas</button>
   <button class="tab" data-tab="settings">Ajustes</button>
 </nav>
 
@@ -86,12 +87,18 @@ input,select{width:100%;padding:12px;border:1px solid #cbd7d3;border-radius:11px
     <input id="date" type="date">
     <div class="field-title"><label>Drenagem inicial</label><button class="info" onclick="info('Drenagem inicial','Mede o volume da solução que permaneceu na cavidade antes do início do tratamento.')">i</button></div>
     <input id="initialDrain" type="number" min="0" step="1" placeholder="mL">
-    <div class="field-title"><label>UF total</label><button class="info" onclick="info('UF total','Total de mL retirados durante o tratamento.')">i</button></div>
-    <input id="uf" type="number" min="0" step="1" placeholder="mL">
+    <div class="field-title"><label>UF da máquina</label><button class="info" onclick="info('UF da máquina','Volume de UF apresentado pela máquina ao final do tratamento.')">i</button></div>
+    <input id="machineUF" type="number" min="0" step="1" placeholder="mL" oninput="updateUF()">
+    <div class="field-title"><label>Drenagem manual</label><button class="info" onclick="info('Drenagem manual','Volume retirado manualmente após o término do tratamento.')">i</button></div>
+    <input id="manualDrain" type="number" min="0" step="1" placeholder="mL" oninput="updateUF()">
+    <div class="field-title"><label>UF total</label><button class="info" onclick="info('UF total','UF da máquina + drenagem manual. Calculado automaticamente.')">i</button></div>
+    <input id="uf" type="number" min="0" step="1" placeholder="mL" readonly>
     <div class="field-title"><label>Permanência média</label><button class="info" onclick="info('Permanência média','Tempo médio que a solução permaneceu na cavidade, considerando os ciclos de infusão, permanência e drenagem.')">i</button></div>
     <div class="row"><input id="stayH" type="number" min="0" placeholder="horas"><input id="stayM" type="number" min="0" max="59" placeholder="minutos"></div>
     <div class="field-title"><label>Pressão arterial</label><button class="info" onclick="info('Pressão arterial','Pressão arterial registrada no acompanhamento diário.')">i</button></div>
     <div class="row"><input id="sys" type="number" min="0" placeholder="sistólica"><input id="dia" type="number" min="0" placeholder="diastólica"></div>
+    <label>Batimentos cardíacos</label>
+    <input id="heartRate" type="number" min="0" step="1" placeholder="BPM">
     <div class="field-title"><label>Peso</label><button class="info" onclick="info('Peso','Peso corporal registrado no dia.')">i</button></div>
     <input id="weight" type="number" min="0" step="0.1" placeholder="kg">
     <div class="field-title"><label>Volume drenado — troca diurna</label><button class="info" onclick="info('Volume drenado — troca diurna','Volume drenado durante a troca realizada durante o dia.')">i</button></div>
@@ -116,6 +123,11 @@ input,select{width:100%;padding:12px;border:1px solid #cbd7d3;border-radius:11px
     <div class="row"><div><label>Início</label><input id="sumStart" type="date"></div><div><label>Fim</label><input id="sumEnd" type="date"></div></div>
     <button class="primary" onclick="renderSummary()">Calcular médias</button>
     <div id="summaryResult" style="margin-top:14px"></div>
+    <div id="weightChartWrap" class="card" style="display:none;margin-top:14px;padding:12px">
+      <h3 style="margin-top:0">Evolução do peso</h3>
+      <canvas id="weightChart" height="220" style="width:100%;display:block"></canvas>
+      <p class="muted">Gráfico apenas para apresentação dos registros de peso.</p>
+    </div>
     <button class="secondary" style="width:100%;margin-top:10px" onclick="printReport()">🖨️ Imprimir / salvar PDF</button>
   </div>
 </section>
@@ -123,11 +135,28 @@ input,select{width:100%;padding:12px;border:1px solid #cbd7d3;border-radius:11px
 <section id="stock" class="view" style="display:none">
   <div class="card">
     <h2>📦 Meu estoque</h2>
-    <p class="muted">O estoque é atualizado pelos registros de bolsas utilizadas. Você pode corrigir a quantidade real a qualquer momento.</p>
+    <p class="muted">O estoque de bolsas é atualizado pelos registros diários. Cassete e Mini-cap podem ser conferidos manualmente.</p>
     <div id="stockList"></div>
     <h3>Conferência real</h3>
     <div id="stockEdit"></div>
     <button class="primary" onclick="saveStock()">Salvar conferência</button>
+  </div>
+</section>
+
+<section id="schedule" class="view" style="display:none">
+  <div class="card">
+    <h2>🏥 Consultas e exames</h2>
+    <h3>Próxima consulta</h3>
+    <label>Data</label><input id="consultDate" type="date">
+    <label>Horário</label><input id="consultTime" type="time">
+    <h3>Próximos exames</h3>
+    <div id="examList"></div>
+    <button class="secondary" style="width:100%;margin-top:10px" onclick="addExam()">+ Adicionar exame</button>
+    <h3>📞 Contatos</h3>
+    <label>Baxter</label><input id="baxterPhone" type="tel" placeholder="Telefone">
+    <label>Clínica</label><input id="clinicPhone" type="tel" placeholder="Telefone">
+    <button class="primary" onclick="saveSchedule()">Salvar consultas, exames e contatos</button>
+    <div id="scheduleMsg" class="muted" style="margin-top:8px"></div>
   </div>
 </section>
 
@@ -152,93 +181,29 @@ input,select{width:100%;padding:12px;border:1px solid #cbd7d3;border-radius:11px
 </div>
 
 <script>
-const concentrations=["1,5%","2,5%","4,25%"];
-const key="dp_v1_data";
-const data=JSON.parse(localStorage.getItem(key)||'{}');
-data.records=data.records||[];
-data.stock=data.stock||Object.fromEntries(concentrations.map(x=>[x,0]));
-data.appointment=data.appointment||{};
-function persist(){localStorage.setItem(key,JSON.stringify(data))}
-function today(){return new Date().toISOString().slice(0,10)}
-document.getElementById("date").value=today();
-document.getElementById("sumEnd").value=today();
-let d=new Date(); d.setDate(1); document.getElementById("sumStart").value=d.toISOString().slice(0,10);
+const concentrations=["1,5%","2,5%","4,25%"]; const stockItems=["Cassete","Mini-cap"]; const key="dp_v1_data";
+const data=JSON.parse(localStorage.getItem(key)||'{}'); data.records=data.records||[]; data.stock=data.stock||Object.fromEntries(concentrations.map(x=>[x,0])); data.stockSupplies=data.stockSupplies||{"Cassete":0,"Mini-cap":0}; data.appointment=data.appointment||{}; data.schedule=data.schedule||{consultDate:"",consultTime:"",exams:[],baxterPhone:"",clinicPhone:""}; data.schedule.exams=data.schedule.exams||[];
+function persist(){localStorage.setItem(key,JSON.stringify(data))} function today(){return new Date().toISOString().slice(0,10)}
+document.getElementById("date").value=today(); document.getElementById("sumEnd").value=today(); let d=new Date(); d.setDate(1); document.getElementById("sumStart").value=d.toISOString().slice(0,10);
 document.getElementById("bags").innerHTML=concentrations.map(c=>`<label>Bolsa ${c}</label><input id="bag_${c}" type="number" min="0" step="1" value="0" placeholder="quantidade">`).join("");
-document.getElementById("stockEdit").innerHTML=concentrations.map(c=>`<div class="stock-line"><span>Bolsa ${c}</span><input id="real_${c}" type="number" min="0" step="1"></div>`).join("");
-function showTab(id){
- document.querySelectorAll(".view").forEach(x=>x.style.display=x.id===id?"block":"none");
- document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));
- if(id==="history")renderHistory(); if(id==="summary")renderSummary(); if(id==="stock")renderStock();
-}
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-function info(t,txt){document.getElementById("modalTitle").textContent=t;document.getElementById("modalText").textContent=txt;document.getElementById("modal").classList.add("open")}
-function saveRecord(){
- const rec={date:date.value,initialDrain:+initialDrain.value||0,uf:+uf.value||0,stayMin:(+stayH.value||0)*60+(+stayM.value||0),sys:+sys.value||0,dia:+dia.value||0,weight:+weight.value||0,dayDrain:+dayDrain.value||0,bags:{}};
- concentrations.forEach(c=>rec.bags[c]=+document.getElementById("bag_"+c).value||0);
- const idx=data.records.findIndex(r=>r.date===rec.date);
- if(idx>=0)data.records[idx]=rec; else data.records.push(rec);
- persist(); updateStockFromRecords(); renderStock();
- saveMsg.textContent="Registro salvo com sucesso.";
-}
-function updateStockFromRecords(){
- // Stock is maintained as the last manually confirmed stock minus usage since that confirmation.
- // For V1, a manual correction establishes the new real baseline.
- if(!data.stockBaseline){data.stockBaseline={date:"0000-00-00",stock:Object.fromEntries(concentrations.map(c=>[c,0]))}}
- const base=data.stockBaseline;
- concentrations.forEach(c=>{
-   let used=0;
-   data.records.filter(r=>r.date>base.date).forEach(r=>used+=r.bags?.[c]||0);
-   data.stock[c]=Math.max(0,(base.stock[c]||0)-used);
- });
- persist();
-}
-function renderHistory(){
- const el=document.getElementById("historyList");
- const rs=[...data.records].sort((a,b)=>b.date.localeCompare(a.date));
- if(!rs.length){el.innerHTML='<div class="empty">Nenhum registro ainda.</div>';return}
- el.innerHTML=rs.map(r=>`<div class="list-item"><strong>${new Date(r.date+"T12:00").toLocaleDateString("pt-BR")}</strong><br><span class="muted">UF ${r.uf||"-"} mL • Peso ${r.weight||"-"} kg • PA ${r.sys||"-"}/${r.dia||"-"} • Permanência ${formatStay(r.stayMin)}</span><div class="actions"><button class="secondary" onclick="loadRecord('${r.date}')">Editar</button><button class="danger" onclick="deleteRecord('${r.date}')">Excluir</button></div></div>`).join("");
-}
-function loadRecord(dt){
- const r=data.records.find(x=>x.date===dt); if(!r)return;
- showTab("today"); ["date","initialDrain","uf","weight","dayDrain","sys","dia"].forEach(id=>document.getElementById(id).value=r[id]||"");
- stayH.value=Math.floor((r.stayMin||0)/60);stayM.value=(r.stayMin||0)%60;
- concentrations.forEach(c=>document.getElementById("bag_"+c).value=r.bags?.[c]||0);
- saveMsg.textContent="Editando o registro de "+new Date(dt+"T12:00").toLocaleDateString("pt-BR");
-}
-function deleteRecord(dt){if(confirm("Excluir este registro?")){data.records=data.records.filter(r=>r.date!==dt);persist();updateStockFromRecords();renderHistory();}}
-function formatStay(m){if(!m)return "-";return Math.floor(m/60)+"h "+(m%60)+"min"}
-function avg(arr){const a=arr.filter(x=>typeof x==="number"&&!isNaN(x));return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}
-function renderSummary(){
- const s=sumStart.value,e=sumEnd.value;
- const rs=data.records.filter(r=>r.date>=s&&r.date<=e);
- const a=(field)=>avg(rs.map(r=>r[field]).filter(x=>x>0));
- const u=a("uf"), di=a("initialDrain"), w=a("weight"), dd=a("dayDrain"), stay=a("stayMin"), sy=a("sys"), dy=a("dia");
- const f=(x,d=1)=>x==null?"—":x.toFixed(d);
- summaryResult.innerHTML=rs.length?`<p><span class="badge">${rs.length} dias registrados</span></p><div class="summary-grid">
- <div class="stat">UF média<strong>${f(u)} mL</strong></div>
- <div class="stat">Drenagem inicial média<strong>${f(di)} mL</strong></div>
- <div class="stat">Permanência média<strong>${stay==null?"—":formatStay(Math.round(stay))}</strong></div>
- <div class="stat">PA média<strong>${sy==null?"—":Math.round(sy)} / ${dy==null?"—":Math.round(dy)}</strong></div>
- <div class="stat">Peso médio<strong>${f(w,1)} kg</strong></div>
- <div class="stat">Troca diurna média<strong>${f(dd)} mL</strong></div>
- </div>`:'<div class="empty">Nenhum registro encontrado no período.</div>';
-}
-function renderStock(){
- const el=document.getElementById("stockList");
- el.innerHTML=concentrations.map(c=>`<div class="stock-line"><span><strong>Bolsa ${c}</strong><br><span class="muted">estoque estimado</span></span><strong>${data.stock[c]||0}</strong></div>`).join("");
- concentrations.forEach(c=>document.getElementById("real_"+c).value=data.stock[c]||0);
-}
-function saveStock(){
- const newStock={}; concentrations.forEach(c=>newStock[c]=Math.max(0,+document.getElementById("real_"+c).value||0));
- data.stockBaseline={date:today(),stock:newStock};data.stock=newStock;persist();updateStockFromRecords();renderStock();
- alert("Estoque conferido e salvo.");
-}
-function saveAppointment(){data.appointment={date:apptDate.value,time:apptTime.value};persist();apptMsg.textContent="Consulta salva."; if("Notification"in window&&Notification.permission==="default")Notification.requestPermission()}
-function setFont(v){document.documentElement.style.setProperty("--font",v+"px");localStorage.setItem("dp_font",v)}
-function printReport(){window.print()}
-const savedFont=localStorage.getItem("dp_font"); if(savedFont){fontSize.value=savedFont;setFont(savedFont)}
-if(data.appointment.date){apptDate.value=data.appointment.date;apptTime.value=data.appointment.time||""}
-renderStock();
+document.getElementById("stockEdit").innerHTML=concentrations.map(c=>`<div class="stock-line"><span>Bolsa ${c}</span><input id="real_${c}" type="number" min="0" step="1"></div>`).join("")+stockItems.map(s=>`<div class="stock-line"><span>${s}</span><input id="real_${s}" type="number" min="0" step="1"></div>`).join("");
+function showTab(id){document.querySelectorAll(".view").forEach(x=>x.style.display=x.id===id?"block":"none");document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));if(id==="history")renderHistory();if(id==="summary")renderSummary();if(id==="stock")renderStock();if(id==="schedule")renderSchedule()}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab)); function info(t,txt){modalTitle.textContent=t;modalText.textContent=txt;modal.classList.add("open")}
+function updateUF(){const m=+machineUF.value||0,man=+manualDrain.value||0;uf.value=m+man||""}
+function saveRecord(){updateUF();const rec={date:date.value,initialDrain:+initialDrain.value||0,machineUF:+machineUF.value||0,manualDrain:+manualDrain.value||0,uf:+uf.value||0,stayMin:(+stayH.value||0)*60+(+stayM.value||0),sys:+sys.value||0,dia:+dia.value||0,heartRate:+heartRate.value||0,weight:+weight.value||0,dayDrain:+dayDrain.value||0,bags:{}};concentrations.forEach(c=>rec.bags[c]=+document.getElementById("bag_"+c).value||0);const idx=data.records.findIndex(r=>r.date===rec.date);if(idx>=0)data.records[idx]=rec;else data.records.push(rec);persist();updateStockFromRecords();renderStock();saveMsg.textContent="Registro salvo com sucesso."}
+function updateStockFromRecords(){if(!data.stockBaseline)data.stockBaseline={date:"0000-00-00",stock:Object.fromEntries(concentrations.map(c=>[c,0]))};const base=data.stockBaseline;concentrations.forEach(c=>{let used=0;data.records.filter(r=>r.date>base.date).forEach(r=>used+=r.bags?.[c]||0);data.stock[c]=Math.max(0,(base.stock[c]||0)-used)});persist()}
+function renderHistory(){const el=historyList,rs=[...data.records].sort((a,b)=>b.date.localeCompare(a.date));if(!rs.length){el.innerHTML='<div class="empty">Nenhum registro ainda.</div>';return}el.innerHTML=rs.map(r=>{const m=r.machineUF!=null?r.machineUF:(r.uf||0),man=r.manualDrain!=null?r.manualDrain:0,total=r.uf!=null?r.uf:m+man,bags=concentrations.filter(c=>(r.bags?.[c]||0)>0).map(c=>`${r.bags[c]} × ${c}`).join(" + ")||"-";return `<div class="list-item"><strong>${new Date(r.date+"T12:00").toLocaleDateString("pt-BR")}</strong><br><span class="muted">UF máquina ${m||"-"} mL • Manual ${man||"-"} mL • UF total ${total||"-"} mL • Peso ${r.weight||"-"} kg • PA ${r.sys||"-"}/${r.dia||"-"} • FC ${r.heartRate||"-"} bpm • Permanência ${formatStay(r.stayMin)}</span><br><span class="badge">Bolsas: ${bags}</span><div class="actions"><button class="secondary" onclick="loadRecord('${r.date}')">Editar</button><button class="danger" onclick="deleteRecord('${r.date}')">Excluir</button></div></div>`}).join("")}
+function loadRecord(dt){const r=data.records.find(x=>x.date===dt);if(!r)return;showTab("today");date.value=r.date||"";initialDrain.value=r.initialDrain||"";machineUF.value=r.machineUF!=null?r.machineUF:(r.uf||"");manualDrain.value=r.manualDrain||"";updateUF();weight.value=r.weight||"";dayDrain.value=r.dayDrain||"";sys.value=r.sys||"";dia.value=r.dia||"";heartRate.value=r.heartRate||"";stayH.value=Math.floor((r.stayMin||0)/60);stayM.value=(r.stayMin||0)%60;concentrations.forEach(c=>document.getElementById("bag_"+c).value=r.bags?.[c]||0);saveMsg.textContent="Editando o registro de "+new Date(dt+"T12:00").toLocaleDateString("pt-BR")}
+function deleteRecord(dt){if(confirm("Excluir este registro?")){data.records=data.records.filter(r=>r.date!==dt);persist();updateStockFromRecords();renderHistory()}} function formatStay(m){if(!m)return "-";return Math.floor(m/60)+"h "+(m%60)+"min"} function avg(a){a=a.filter(x=>typeof x==="number"&&!isNaN(x));return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}
+function renderSummary(){const s=sumStart.value,e=sumEnd.value,rs=data.records.filter(r=>r.date>=s&&r.date<=e),a=f=>avg(rs.map(r=>r[f]).filter(x=>x>0)),u=a("uf"),mu=a("machineUF"),md=a("manualDrain"),di=a("initialDrain"),w=a("weight"),dd=a("dayDrain"),stay=a("stayMin"),sy=a("sys"),dy=a("dia"),hr=a("heartRate"),f=(x,d=1)=>x==null?"—":x.toFixed(d);summaryResult.innerHTML=rs.length?`<p><span class="badge">${rs.length} dias registrados</span></p><div class="summary-grid"><div class="stat">UF máquina média<strong>${f(mu)} mL</strong></div><div class="stat">Drenagem manual média<strong>${f(md)} mL</strong></div><div class="stat">UF total média<strong>${f(u)} mL</strong></div><div class="stat">Drenagem inicial média<strong>${f(di)} mL</strong></div><div class="stat">Permanência média<strong>${stay==null?"—":formatStay(Math.round(stay))}</strong></div><div class="stat">PA média<strong>${sy==null?"—":Math.round(sy)} / ${dy==null?"—":Math.round(dy)}</strong></div><div class="stat">Batimentos médios<strong>${hr==null?"—":Math.round(hr)} bpm</strong></div><div class="stat">Peso médio<strong>${f(w,1)} kg</strong></div><div class="stat">Troca diurna média<strong>${f(dd)} mL</strong></div></div>`:'<div class="empty">Nenhum registro encontrado no período.</div>';renderWeightChart(rs)}
+function renderWeightChart(rs){const wrap=document.getElementById("weightChartWrap"),canvas=document.getElementById("weightChart"),rows=rs.filter(r=>r.weight>0).sort((a,b)=>a.date.localeCompare(b.date));if(!rows.length){wrap.style.display="none";return}wrap.style.display="block";const ctx=canvas.getContext("2d"),dpr=devicePixelRatio||1,width=Math.max(320,canvas.parentElement.clientWidth-24),height=220;canvas.width=width*dpr;canvas.height=height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);const p={l:42,r:12,t:18,b:42},vals=rows.map(r=>r.weight);let min=Math.min(...vals),max=Math.max(...vals);if(min===max){min-=1;max+=1}else{const ex=(max-min)*.15;min-=ex;max+=ex}const x=i=>p.l+(rows.length===1?(width-p.l-p.r)/2:i*(width-p.l-p.r)/(rows.length-1)),y=v=>p.t+(max-v)*(height-p.t-p.b)/(max-min);ctx.lineWidth=2;ctx.beginPath();rows.forEach((r,i)=>{const px=x(i),py=y(r.weight);i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();rows.forEach((r,i)=>{const px=x(i),py=y(r.weight);ctx.beginPath();ctx.arc(px,py,3.5,0,Math.PI*2);ctx.fill();if(rows.length<=10||i===0||i===rows.length-1){ctx.font="12px system-ui";ctx.textAlign="center";ctx.fillText(new Date(r.date+"T12:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}),px,height-18)}});ctx.textAlign="right";ctx.font="12px system-ui";ctx.fillText(max.toFixed(1)+" kg",p.l-6,p.t+4);ctx.fillText(min.toFixed(1)+" kg",p.l-6,height-p.b+4)}
+function renderStock(){stockList.innerHTML=concentrations.map(c=>`<div class="stock-line"><span><strong>Bolsa ${c}</strong><br><span class="muted">estoque estimado</span></span><strong>${data.stock[c]||0}</strong></div>`).join("")+stockItems.map(s=>`<div class="stock-line"><span><strong>${s}</strong><br><span class="muted">estoque informado</span></span><strong>${data.stockSupplies[s]||0}</strong></div>`).join("");concentrations.forEach(c=>document.getElementById("real_"+c).value=data.stock[c]||0);stockItems.forEach(s=>document.getElementById("real_"+s).value=data.stockSupplies[s]||0)}
+function saveStock(){const ns={};concentrations.forEach(c=>ns[c]=Math.max(0,+document.getElementById("real_"+c).value||0));const su={};stockItems.forEach(s=>su[s]=Math.max(0,+document.getElementById("real_"+s).value||0));data.stockBaseline={date:today(),stock:ns};data.stock=ns;data.stockSupplies=su;persist();updateStockFromRecords();renderStock();alert("Estoque conferido e salvo.")}
+function addExam(){data.schedule.exams.push({name:"",date:""});renderSchedule()} function removeExam(i){data.schedule.exams.splice(i,1);persist();renderSchedule()} function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]))}
+function renderSchedule(){consultDate.value=data.schedule.consultDate||data.appointment.date||"";consultTime.value=data.schedule.consultTime||data.appointment.time||"";baxterPhone.value=data.schedule.baxterPhone||"";clinicPhone.value=data.schedule.clinicPhone||"";examList.innerHTML=data.schedule.exams.length?data.schedule.exams.map((e,i)=>`<div class="card" style="padding:12px;margin:8px 0"><label>Exame ${i+1}</label><input class="exam-name" data-i="${i}" value="${esc(e.name||"")}" placeholder="Nome do exame"><label>Data</label><input class="exam-date" data-i="${i}" type="date" value="${e.date||""}"><button class="danger" style="margin-top:8px" onclick="removeExam(${i})">Excluir exame</button></div>`).join(""):'<div class="empty">Nenhum exame cadastrado.</div>'}
+function saveSchedule(){data.schedule.consultDate=consultDate.value;data.schedule.consultTime=consultTime.value;data.schedule.baxterPhone=baxterPhone.value.trim();data.schedule.clinicPhone=clinicPhone.value.trim();document.querySelectorAll(".exam-name").forEach(e=>data.schedule.exams[+e.dataset.i].name=e.value.trim());document.querySelectorAll(".exam-date").forEach(e=>data.schedule.exams[+e.dataset.i].date=e.value);data.appointment={date:data.schedule.consultDate,time:data.schedule.consultTime};persist();scheduleMsg.textContent="Consultas, exames e contatos salvos."}
+function saveAppointment(){data.appointment={date:apptDate.value,time:apptTime.value};persist();apptMsg.textContent="Consulta salva.";if("Notification"in window&&Notification.permission==="default")Notification.requestPermission()} function setFont(v){document.documentElement.style.setProperty("--font",v+"px");localStorage.setItem("dp_font",v)} function printReport(){window.print()}
+const savedFont=localStorage.getItem("dp_font");if(savedFont){fontSize.value=savedFont;setFont(savedFont)}if(data.appointment.date){apptDate.value=data.appointment.date;apptTime.value=data.appointment.time||""}renderStock();renderSchedule();
 </script>
 <script>
 if ("serviceWorker" in navigator) {
